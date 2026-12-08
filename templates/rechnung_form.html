@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block titel %}Neue Rechnung{% endblock %}
+{% block inhalt %}
+<h1>Neue Rechnung <span class="grau">(erhält Nummer <span id="vorschau">{{ naechste }}</span>)</span></h1>
+{% if not nummern_fixiert %}<div class="meldung fehler">Bitte zuerst unter <a href="{{ url_for('einstellungen_seite') }}#nummern">Einstellungen</a> die erste Rechnungsnummer festschreiben.</div>{% endif %}
+<form method="post" class="formular" id="rf" onsubmit="return vorschauZeigen(event)">
+  <input type="hidden" name="aktion" id="aktion" value="anlegen">
+  <label class="breit">Kunde * <span class="grau">(Name oder Kundennummer tippen)</span>
+    <input name="kunde" list="kundenliste" value="{{ f.kunde }}" required autocomplete="off" autofocus>
+    <datalist id="kundenliste">
+      {% for k in kunden %}<option value="{{ k.kundennr }} {{ k.firma }} – {{ k.ort }}">{% endfor %}
+    </datalist>
+  </label>
+  <label class="mitte"><span>&nbsp;</span><a href="{{ url_for('kunde_neu') }}" target="_blank">+ neuen Kunden anlegen</a></label>
+  <label>Rechnungsdatum *<input type="date" name="datum" value="{{ f.datum }}" required></label>
+  <div class="leistung">
+    <span class="lbl">Leistungsdatum *</span>
+    <label class="haken"><input type="checkbox" name="leistung_gleich" value="1" id="lgleich" {% if f.leistung_gleich %}checked{% endif %}> entspricht Rechnungsdatum</label>
+    <div id="labweichend" class="zeile2">
+      <input type="date" name="leistung_von" id="lvon" value="{{ f.leistung_von or '' }}" title="Leistungsdatum">
+      <span class="grau">bis</span>
+      <input type="date" name="leistung_bis" value="{{ f.leistung_bis or '' }}" title="optional: Ende eines Zeitraums">
+    </div>
+  </div>
+  <label>Zahlungsziel
+    <select name="zahlungsziel">
+      {% for z in ziele %}<option value="{{ z }}" {% if f.zahlungsziel|string == z|string %}selected{% endif %}>{{ z }} Tage</option>{% endfor %}
+      {% if f.zahlungsziel|int not in ziele %}<option value="{{ f.zahlungsziel }}" selected>{{ f.zahlungsziel }} Tage</option>{% endif %}
+    </select></label>
+  <label class="breit">Betreff<input name="betreff1" list="vb1" value="{{ f.betreff1 or '' }}" placeholder="Vorschläge per Klick / Pfeiltaste" autocomplete="off">
+    <datalist id="vb1">{% for v in vorschlaege.betreff1 %}<option value="{{ v }}">{% endfor %}</datalist></label>
+  <label>Betreff Zeile 2<input name="betreff2" list="vb2" value="{{ f.betreff2 or '' }}" placeholder="z. B. Veranstaltung" autocomplete="off">
+    <datalist id="vb2">{% for v in vorschlaege.betreff2 %}<option value="{{ v }}">{% endfor %}</datalist></label>
+  <label class="ganz">Einleitungstext<textarea name="text">{{ f.text }}</textarea></label>
+
+  <div class="ganz">
+    <table class="positionen">
+      <thead><tr><th style="width:46%">Beschreibung</th><th>Menge</th><th>Einheit</th><th>Einzelpreis netto €</th><th>MwSt.</th><th class="re">Netto €</th><th></th></tr></thead>
+      <tbody id="pos">
+      {% for p in f.positionen %}
+        <tr>
+          <td><input name="p_text" list="vorlagen" value="{{ p.text }}" autocomplete="off" placeholder="frei eingeben oder feste Position wählen"></td>
+          <td><input name="p_menge" value="{{ p.menge }}" size="5"></td>
+          <td><input name="p_einheit" value="{{ p.einheit }}" size="6" placeholder="Stk."></td>
+          <td><input name="p_preis" value="{{ p.preis }}" size="9" placeholder="0,00"></td>
+          <td><select name="p_satz">{% for s in ['19','7'] %}<option value="{{ s }}" {% if p.satz==s %}selected{% endif %}>{{ s }} %</option>{% endfor %}</select></td>
+          <td class="re zeile">0,00</td>
+          <td><button type="button" class="klein" onclick="loeschen(this)" title="Position entfernen">✕</button></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <datalist id="vorlagen">{% for v in vorlagen %}<option value="{{ v.text }}">{{ v.preis|euro }} € · {{ v.satz }} %</option>{% endfor %}</datalist>
+    <button type="button" class="hell" onclick="neuePosition()">+ Position</button>
+    <table class="summen" id="summen"></table>
+  </div>
+  <div class="knoepfe ganz">
+    <button>Vorschau &amp; Rechnung anlegen</button>
+    <span class="grau">Die Rechnungsnummer wird erst beim Anlegen vergeben.</span>
+  </div>
+</form>
+<script>
+function z(t){ t=(t||'').trim().replace('€','').replace(/\s/g,''); if(t.includes(',')) t=t.replace(/\./g,'').replace(',','.'); const n=parseFloat(t); return isNaN(n)?0:n; }
+function r2(n){ return Math.round((n+Number.EPSILON)*100)/100; }
+function eu(n){ return n.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function rechnen(){
+  const g={}; let netto=0;
+  document.querySelectorAll('#pos tr').forEach(tr=>{
+    const m=tr.querySelector('[name=p_menge]').value.trim()===''?1:z(tr.querySelector('[name=p_menge]').value);
+    const n=r2(m*z(tr.querySelector('[name=p_preis]').value)); const s=tr.querySelector('[name=p_satz]').value;
+    tr.querySelector('.zeile').textContent=eu(n); g[s]=(g[s]||0)+n; netto+=n;
+  });
+  let html='<tr><td>Nettobetrag</td><td class="re">'+eu(r2(netto))+' €</td></tr>', st=0;
+  ['19','7'].forEach(s=>{ if(g[s]!==undefined){ const t=r2(g[s]*s/100); st+=t; html+='<tr><td>'+s+' % MwSt. auf '+eu(r2(g[s]))+' €</td><td class="re">'+eu(t)+' €</td></tr>'; }});
+  html+='<tr class="gesamt"><td>Gesamtsumme</td><td class="re">'+eu(r2(netto+st))+' €</td></tr>';
+  document.getElementById('summen').innerHTML=html;
+}
+const VORLAGEN = {{ vorlagen|tojson }};
+// feste Position gewählt -> Einzelpreis, Einheit und MwSt. übernehmen
+document.getElementById('pos').addEventListener('change', ev=>{
+  if(ev.target.name!=='p_text') return;
+  const v = VORLAGEN.find(x=>x.text===ev.target.value); if(!v) return;
+  const tr = ev.target.closest('tr');
+  tr.querySelector('[name=p_preis]').value = eu(parseFloat(v.preis));
+  tr.querySelector('[name=p_einheit]').value = v.einheit||'';
+  tr.querySelector('[name=p_satz]').value = v.satz;
+  rechnen();
+});
+// Nummernvorschau je nach Leistungsdatum aktualisieren
+async function vorschau(){
+  const p = new URLSearchParams({datum: document.querySelector('[name=datum]').value,
+    gleich: document.getElementById('lgleich').checked?'1':'0',
+    von: document.querySelector('[name=leistung_von]').value, bis: document.querySelector('[name=leistung_bis]').value});
+  try{ const r = await fetch('/api/naechste_nummer?'+p); document.getElementById('vorschau').textContent=(await r.json()).nummer; }catch(e){}
+}
+['datum','leistung_von','leistung_bis','leistung_gleich'].forEach(n=>document.querySelector('[name='+n+']').addEventListener('change', vorschau));
+function neuePosition(){
+  const tb=document.getElementById('pos'), tr=tb.rows[0].cloneNode(true);
+  tr.querySelectorAll('input').forEach(i=>i.value=i.name==='p_menge'?'1':''); tr.querySelector('select').value='19';
+  tb.appendChild(tr); tr.querySelector('input').focus(); rechnen();
+}
+function loeschen(b){ const tb=document.getElementById('pos'); if(tb.rows.length>1){ b.closest('tr').remove(); rechnen(); } }
+// Ablauf: 1. Vorschau-PDF in eigenem Fenster  2. Rückfrage  3. erst dann wird die Rechnung erzeugt
+async function vorschauZeigen(ev){
+  ev.preventDefault();
+  const form=document.getElementById('rf');
+  if(!document.getElementById('lgleich').checked && !document.getElementById('lvon').value){ alert('Bitte ein Leistungsdatum eingeben oder „entspricht Rechnungsdatum“ ankreuzen.'); return false; }
+  // Fenster sofort öffnen (sonst blockiert der Browser es)
+  const w=window.open('', 'rechnungspdf');
+  if(w){ w.document.title='Vorschau'; w.document.body.innerHTML='<p style="font:16px sans-serif;margin:2em">Vorschau wird erstellt …</p>'; }
+  const daten=new FormData(form); daten.set('aktion','vorschau');
+  let antwort;
+  try { antwort=await fetch(location.pathname, {method:'POST', body:daten}); }
+  catch(e){ if(w) w.close(); alert('Vorschau konnte nicht erstellt werden: '+e); return false; }
+  if(!antwort.ok || !(antwort.headers.get('content-type')||'').startsWith('application/pdf')){
+    if(w) w.close(); alert(await antwort.text()); return false;
+  }
+  const url=URL.createObjectURL(await antwort.blob());
+  if(w){ w.location.href=url; } else { window.open(url,'rechnungspdf'); }
+  document.getElementById('bestaetigen').showModal();
+  return false;
+}
+function erzeugen(){
+  document.getElementById('bestaetigen').close();
+  document.getElementById('aktion').value='anlegen';
+  document.getElementById('rf').submit();   // Fenster "rechnungspdf" zeigt danach die fertige Rechnung
+}
+function abbrechen(){
+  document.getElementById('bestaetigen').close();
+  const w=window.open('', 'rechnungspdf'); if(w) w.close();
+}
+function leistungUmschalten(){ const g=document.getElementById('lgleich').checked; document.getElementById('labweichend').style.display=g?'none':'flex'; if(!g) document.getElementById('lvon').focus(); }
+document.getElementById('lgleich').addEventListener('change', leistungUmschalten);
+document.getElementById('labweichend').style.display=document.getElementById('lgleich').checked?'none':'flex';
+document.getElementById('rf').addEventListener('input', rechnen);
+document.getElementById('rf').addEventListener('change', rechnen);
+rechnen();
+</script>
+<dialog id="bestaetigen" class="rueckfrage">
+  <h2>Rechnung erzeugen?</h2>
+  <p>Die Vorschau ist in einem eigenen Fenster geöffnet. Bitte prüfen.</p>
+  <p><b>Soll die Rechnung jetzt erzeugt werden?</b> Die Rechnungsnummer wird dabei endgültig vergeben,
+     PDF und E-Rechnung werden abgelegt. Danach ist die Rechnung nicht mehr änderbar.</p>
+  <div class="knoepfe">
+    <button type="button" onclick="erzeugen()">Ja, Rechnung erzeugen</button>
+    <button type="button" class="hell" onclick="abbrechen()">Nein, weiter bearbeiten</button>
+  </div>
+</dialog>
+{% endblock %}

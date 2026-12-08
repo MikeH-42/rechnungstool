@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block titel %}Rechnung {{ r.nummer }}{% endblock %}
+{% block inhalt %}
+{% set k = d.kunde %}{% set kopf = d.kopf %}
+<div class="aktionen nicht-drucken">
+  <a href="{{ url_for('rechnungen') }}">← alle Rechnungen</a>
+  <button onclick="window.print()" class="hell">Drucken</button>
+  <a class="knopf" href="{{ url_for('rechnung_pdf', rid=r.id) }}" target="_blank">PDF öffnen</a>
+  {% if r.art == 'rechnung' %}<a class="hellknopf" href="{{ url_for('korrektur', rechnung=r.id) }}">Storno / Gutschrift …</a>
+  {% elif bezug %}<a href="{{ url_for('rechnung_anzeigen', rid=bezug.id) }}">→ Ursprungsrechnung {{ bezug.nummer }}</a>{% endif %}
+  {% for g in gutschriften %}<a href="{{ url_for('rechnung_anzeigen', rid=g.id) }}" class="marke {{ g.art }}">{{ 'Storno' if g.art == 'storno' else 'Gutschrift' }} {{ g.nummer }}</a>{% endfor %}
+  <form method="post" action="{{ url_for('rechnung_ablegen', rid=r.id) }}" style="display:inline"><button class="hell">PDF erneut ablegen</button></form>
+  <form method="post" action="{{ url_for('rechnung_bezahlt', rid=r.id) }}" style="display:inline">
+    {% if r.bezahlt_am %}<span class="marke" style="background:#2e7d32">bezahlt am {{ r.bezahlt_am|datum }}</span>
+      <input type="hidden" name="bezahlt" value="0"><button class="hell">wieder auf offen</button>
+    {% else %}<input type="hidden" name="bezahlt" value="1"><button class="hell">als bezahlt markieren</button>{% endif %}
+  </form>
+  <span class="grau">{% if r.pdf_pfad %}Abgelegt: {{ r.pdf_pfad }}{% else %}Noch nicht abgelegt{% endif %}</span>
+</div>
+<div class="blatt">
+  <div class="briefkopf"><div class="slogan">{{ (d.firma.slogan_zeilen or [d.firma.slogan])|join("<br>"|safe) }}</div>{% if logo_da %}<img src="{{ url_for('logo') }}" alt="Logo">{% endif %}</div>
+  <div class="absender">{{ d.firma.kurz or d.firma.name }}/ {{ d.firma.strasse }}/ {{ d.firma.plz }} {{ d.firma.ort }}</div>
+  <div class="empfaenger">{{ anschrift|join("<br>"|safe) }}</div>
+  {% if k.email %}<div class="perm">- per E-Mail: {{ k.email }} -</div>{% endif %}
+  <div class="ortdatum">{{ d.firma.ort }}, {{ r.datum|datum }}</div>
+  <div class="betreff">{{ kopf.betreff1 }}{% if kopf.betreff2 %}<br>{{ kopf.betreff2 }}{% endif %}</div>
+  <p>{{ kopf.anrede_zeile }}<br>{{ kopf.text }}</p>
+  <p class="nr"><strong>{{ titel }} Nr.: {{ r.nummer }}</strong> &nbsp; · &nbsp; Kunden-Nr.: {{ k.kundennr }} &nbsp; · &nbsp; Leistungsdatum: {{ kopf.leistung }}{% if kopf.bezug_nummer %}<br>zu Rechnung Nr. {{ kopf.bezug_nummer }} vom {{ kopf.bezug_datum|datum }}{% endif %}</p>
+  <table class="rpos">
+    <thead><tr><th>Beschreibung</th><th class="re">Menge</th><th class="re">Einzelpreis</th><th class="re">MwSt.</th><th class="re">Netto</th></tr></thead>
+    <tbody>
+    {% for p in d.positionen %}
+      <tr><td>{{ p.text }}</td><td class="re">{{ p.menge|menge }} {{ p.einheit }}</td><td class="re">{{ p.preis|euro }} €</td><td class="re">{{ p.satz }} %</td><td class="re">{{ p.netto|euro }} €</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <table class="rsum">
+    <tr><td>Nettobetrag</td><td class="re">{{ d.netto|euro }} €</td></tr>
+    {% for s in d.steuern %}<tr><td>{{ s.satz }} % MwSt. auf {{ s.basis|euro }} €</td><td class="re">{{ s.steuer|euro }} €</td></tr>{% endfor %}
+    <tr class="gesamt"><td>Gesamtsumme</td><td class="re">{{ d.brutto|euro }} €</td></tr>
+  </table>
+  <p>{{ schluss.schluss }}<br>{{ schluss.dank }}</p>
+  <p>{{ schluss.gruss }}<br><br>{{ schluss.unterschrift }}</p>
+  <div class="fuss">
+    {% set f = d.firma %}
+    <div>{{ f.name }}{% if f.geschaeftsfuehrer %}<br>{{ f.gf_bezeichnung or 'Geschäftsführung' }}: {{ f.geschaeftsfuehrer }}{% endif %}<br>{{ f.strasse }}<br>{{ f.plz }} {{ f.ort }}{% if f.email %}<br>{{ f.email }}{% endif %}</div>
+    <div>{{ f.bank }}{% if f.iban %}<br>IBAN {{ f.iban }}{% endif %}{% if f.bic %}<br>BIC {{ f.bic }}{% endif %}</div>
+    <div>{% if f.steuernummer %}Steuernr.: {{ f.steuernummer }}<br>{% endif %}{% if f.finanzamt %}{{ f.finanzamt }}<br>{% endif %}{% if f.hrb %}{{ f.hrb }}, {{ f.amtsgericht }}<br>{% endif %}{% if f.ust_id %}USt-ID: {{ f.ust_id }}{% endif %}</div>
+  </div>
+</div>
+{% endblock %}
+{% block skript %}
+{% if request.args.get('neu') %}
+<script>
+  // frisch angelegte Rechnung: PDF im separaten Fenster öffnen
+  const w = window.open('{{ url_for('rechnung_pdf', rid=r.id) }}', 'rechnungspdf');
+  if (w) w.focus();
+</script>
+{% endif %}
+{% endblock %}

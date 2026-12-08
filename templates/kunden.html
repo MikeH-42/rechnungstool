@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titel %}Kunden{% endblock %}
+{% block inhalt %}
+<h1>Kunden <span class="grau">({{ kunden|length }})</span></h1>
+<form method="get" class="suche">
+  <input name="q" value="{{ q }}" placeholder="Name, Kundennummer, Ort oder Ware suchen …" autofocus>
+  <button>Suchen</button>
+  {% if q %}<a href="{{ url_for('kunden') }}">alle anzeigen</a>{% endif %}
+</form>
+<table class="sortierbar">
+  <thead><tr><th>Kd-Nr.</th><th>Firma / Name</th><th>Ansprechpartner</th><th>PLZ</th><th>Ort</th><th>Ware</th><th>E-Mail</th></tr></thead>
+  <tbody>
+  {% for k in kunden %}
+    <tr onclick="location.href='{{ url_for('kunde_bearbeiten', kunde_id=k.id) }}'">
+      <td>{{ k.kundennr }}</td><td>{{ k.firma }}</td>
+      <td>{{ k.anrede }} {{ k.vorname }} {{ k.nachname }}</td>
+      <td>{{ k.plz }}</td><td>{{ k.ort }}</td><td>{{ k.ware }}</td><td>{{ k.email }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="grau">Keine Kunden gefunden.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

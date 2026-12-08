@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block titel %}{{ 'Kunde bearbeiten' if kunde_id else 'Neuer Kunde' }}{% endblock %}
+{% block skript %}
+<script>
+(function () {
+  const plz = document.querySelector('input[name=plz]'), ort = document.getElementById('ort');
+  const land = document.querySelector('input[name=land]'), liste = document.getElementById('ortliste');
+  const hinweis = document.getElementById('plzhinweis');
+  let automatisch = false, letzte = '';
+  ort.addEventListener('input', () => { automatisch = false; });
+  async function suchen() {
+    const p = plz.value.trim();
+    if (!/^\d{5}$/.test(p) || p === letzte) return;
+    letzte = p;
+    hinweis.textContent = 'suche Ort …';
+    try {
+      const r = await fetch('/api/plz/' + p + '?land=' + encodeURIComponent(land.value || 'DE'));
+      if (!r.ok) throw new Error('Server antwortet ' + r.status);
+      const d = await r.json();
+      liste.innerHTML = d.orte.map(o => '<option value="' + o.replace(/"/g, '&quot;') + '">').join('');
+      if (d.orte.length && (!ort.value || automatisch)) { ort.value = d.orte[0]; automatisch = true; }
+      hinweis.textContent = d.orte.length > 1 ? d.orte.length + ' Orte zu dieser PLZ – Auswahl im Feld' :
+                            d.orte.length ? '' : (d.quelle === 'offline' ? 'Ort nicht gefunden (kein Internet?)' : 'PLZ unbekannt');
+    } catch (e) { letzte = ''; hinweis.textContent = 'Ortssuche fehlgeschlagen: ' + e.message; }
+  }
+  plz.addEventListener('input', suchen);
+  plz.addEventListener('change', suchen);
+})();
+</script>
+{% endblock %}
+{% block inhalt %}
+<h1>{{ 'Kunde bearbeiten' if kunde_id else 'Neuer Kunde' }}</h1>
+<form method="post" class="formular">
+  {% macro feld(name, label, breite='') %}
+    <label class="{{ breite }}">{{ label }}<input name="{{ name }}" value="{{ kunde[name] or '' }}"></label>
+  {% endmacro %}
+  {{ feld('kundennr', 'Kundennummer') }}
+  {{ feld('firma', 'Firma / Name *', 'breit') }}
+  <label>Anrede
+    <select name="anrede">
+      {% for a in ['', 'Frau', 'Herr', 'Firma'] %}
+        <option {% if (kunde.anrede or '') == a %}selected{% endif %}>{{ a }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  {{ feld('vorname', 'Vorname') }}
+  {{ feld('nachname', 'Nachname') }}
+  {{ feld('strasse', 'Straße und Hausnummer', 'breit') }}
+  {{ feld('plz', 'PLZ') }}
+  <label>Ort<input name="ort" id="ort" list="ortliste" value="{{ kunde.ort or '' }}" autocomplete="off"><datalist id="ortliste"></datalist><small id="plzhinweis" class="grau"></small></label>
+  {{ feld('land', 'Land (z. B. DE)') }}
+  {{ feld('email', 'E-Mail (für Rechnungsversand)', 'breit') }}
+  {{ feld('telefon', 'Telefon') }}
+  {{ feld('mobil', 'Mobil') }}
+  {{ feld('fax', 'Fax') }}
+  {{ feld('ware', 'Ware / Sortiment', 'breit') }}
+  {{ feld('ust_id', 'USt-IdNr. (falls vorhanden)') }}
+  {{ feld('leitweg_id', 'Leitweg-ID (nur Behörden)') }}
+  <label class="breit">Notiz<textarea name="notiz">{{ kunde.notiz or '' }}</textarea></label>
+  <div class="knoepfe breit">
+    <button>Speichern</button>
+    <a href="{{ url_for('kunden') }}">Abbrechen</a>
+    {% if kunde_id %}<a href="{{ url_for('rechnung_neu', kunde=kunde.kundennr ~ ' ' ~ kunde.firma ~ ' – ' ~ kunde.ort) }}">Rechnung für diesen Kunden schreiben →</a>{% endif %}
+  </div>
+</form>
+{% endblock %}

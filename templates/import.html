@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titel %}Excel-Import{% endblock %}
+{% block inhalt %}
+<h1>Kunden aus Excel importieren</h1>
+<p>Erwartet wird die erste Tabelle mit Überschriften wie in Ihrer Kundenliste
+(Firmennamen, Anrede, Name/Vorname des Ansprechpartners, Strasse, Hausnummer, Land, Plz, Ort, Ware,
+Vorwahl, Telefon-Nr., Fax-Nr., E-Mail Adresse, Mobil1, Mobil2).
+Kunden ohne Kundennummer bekommen automatisch eine. Kunden mit gleicher Firma und PLZ werden nicht doppelt angelegt.</p>
+<form method="post" enctype="multipart/form-data">
+  <input type="file" name="datei" accept=".xlsx,.xlsm">
+  <button>Importieren</button>
+</form>
+{% endblock %}

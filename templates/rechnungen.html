@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block titel %}Rechnungen{% endblock %}
+{% block inhalt %}
+<h1>Rechnungen <span class="grau">(nächste Nummer: {{ naechste }})</span></h1>
+<div class="kacheln">
+  <div class="kachel"><span class="grau">Offene Rechnungen</span><strong>{{ anzahl_offen }}</strong></div>
+  <div class="kachel"><span class="grau">Offener Betrag</span><strong>{{ summe_offen|euro }} €</strong></div>
+  <div class="kachel {% if anzahl_ueberfaellig %}warnung{% endif %}"><span class="grau">Davon überfällig</span><strong>{{ anzahl_ueberfaellig }}</strong></div>
+  {% if zu_erstatten %}<div class="kachel"><span class="grau">Gutschriften zu erstatten</span><strong>{{ zu_erstatten|euro }} €</strong></div>{% endif %}
+</div>
+<form method="get" class="suche">
+  <div class="umschalter">
+    {% for wert, text in [('offen','Offen'), ('bezahlt','Bezahlt'), ('alle','Alle')] %}
+      <label class="{% if status == wert %}aktiv{% endif %}"><input type="radio" name="status" value="{{ wert }}" {% if status == wert %}checked{% endif %} onchange="this.form.submit()">{{ text }}</label>
+    {% endfor %}
+  </div>
+  <input name="q" value="{{ q }}" placeholder="Rechnungsnummer, Kunde, Kundennummer oder Betreff …" autofocus>
+  <button>Suchen</button>
+  {% if q %}<a href="{{ url_for('rechnungen', status=status) }}">Suche löschen</a>{% endif %}
+  <a class="knopf" href="{{ url_for('rechnung_neu') }}">+ Neue Rechnung</a>
+  <a class="hellknopf" href="{{ url_for('korrektur') }}">Storno / Gutschrift</a>
+</form>
+<table class="rliste sortierbar">
+  <thead><tr><th>Nummer</th><th>Datum</th><th>Kunde</th><th>Betreff</th><th class="re">Brutto</th><th>Fällig</th><th class="mitte nicht-sortieren">Bezahlt</th><th class="nicht-sortieren">Bezahlt am</th></tr></thead>
+  <tbody>
+  {% for r in rechnungen %}
+    <tr class="{% if r.ueberfaellig %}ueberfaellig{% endif %}{% if r.bezahlt_am %} erledigt{% endif %}">
+      <td data-sort="{{ r.jahr }}-{{ '%05d'|format(r.lfd) }}"><a href="{{ url_for('rechnung_anzeigen', rid=r.id) }}">{{ r.nummer }}</a>{% if r.art == 'storno' %} <span class="marke storno">Storno</span>{% elif r.art == 'korrektur' %} <span class="marke korrektur">Gutschrift</span>{% endif %}{% if r.korrektur_status %} <span class="marke grauton">{{ r.korrektur_status }}</span>{% endif %}</td>
+      <td>{{ r.datum|datum }}</td><td>{{ r.kundennr }} {{ r.firma }}</td>
+      <td>{{ r.betreff }}</td><td class="re" data-sort="{{ r.brutto }}">{{ r.brutto|euro }} €</td>
+      <td>{{ r.faellig|datum }}{% if r.ueberfaellig %} <span class="marke">überfällig</span>{% endif %}</td>
+      <td class="mitte"><input type="checkbox" class="bezahlt" data-id="{{ r.id }}" {% if r.bezahlt_am %}checked{% endif %} title="als bezahlt markieren"></td>
+      <td><input type="date" class="bezahltdatum" data-id="{{ r.id }}" value="{{ r.bezahlt_am or '' }}" {% if not r.bezahlt_am %}hidden{% endif %}></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="grau">Keine Rechnungen gefunden.</td></tr>
+  {% endfor %}
+  </tbody>
+  {% if rechnungen %}
+  <tfoot><tr><td colspan="4">{{ rechnungen|length }} Rechnung(en) angezeigt</td><td class="re"><strong>{{ summe_liste|euro }} €</strong></td><td colspan="3"></td></tr></tfoot>
+  {% endif %}
+</table>
+<script>
+async function setzen(id, bezahlt, datum) {
+  const fd = new FormData(); fd.append('bezahlt', bezahlt ? '1' : '0'); if (datum) fd.append('datum', datum);
+  const r = await fetch('/rechnungen/' + id + '/bezahlt', {method: 'POST', body: fd, headers: {'X-Requested-With': 'fetch'}});
+  if (!r.ok) { alert('Speichern fehlgeschlagen'); return null; }
+  return r.json();
+}
+document.querySelectorAll('input.bezahlt').forEach(cb => cb.addEventListener('change', async () => {
+  const antwort = await setzen(cb.dataset.id, cb.checked);
+  if (!antwort) { cb.checked = !cb.checked; return; }
+  const feld = document.querySelector('input.bezahltdatum[data-id="' + cb.dataset.id + '"]');
+  feld.value = antwort.bezahlt_am || ''; feld.hidden = !antwort.bezahlt_am;
+  const tr = cb.closest('tr'); tr.classList.toggle('erledigt', cb.checked);
+  if (cb.checked) tr.classList.remove('ueberfaellig');
+}));
+document.querySelectorAll('input.bezahltdatum').forEach(f => f.addEventListener('change', () => {
+  if (f.value) setzen(f.dataset.id, true, f.value);
+}));
+</script>
+{% endblock %}

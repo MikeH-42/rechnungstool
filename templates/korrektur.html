@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block titel %}Storno / Gutschrift{% endblock %}
+{% block inhalt %}
+<h1>Stornorechnung oder Teilgutschrift</h1>
+{% if not original %}
+<form method="get" class="formular">
+  <label class="breit">Ursprüngliche Rechnung auswählen *
+    <input name="auswahl" list="rliste" required autofocus autocomplete="off" placeholder="Rechnungsnummer oder Kunde tippen …">
+    <datalist id="rliste">
+      {% for r in kandidaten %}<option value="{{ r.nummer }} – {{ r.firma }} ({{ r.datum|datum }})">{% endfor %}
+    </datalist>
+  </label>
+  <div class="knoepfe mitte"><button>Weiter</button></div>
+  <p class="ganz grau">Es werden nur Rechnungen angeboten, die noch nicht vollständig storniert bzw. gutgeschrieben sind.</p>
+</form>
+{% else %}
+<form method="post" class="formular" id="kf" onsubmit="return pruefen()">
+  <input type="hidden" name="rechnung" value="{{ original.id }}">
+  <div class="ganz">
+    <strong>Ursprungsrechnung {{ original.nummer }}</strong> vom {{ original.datum|datum }} an {{ d.kunde.firma }}
+    – Gesamt {{ d.brutto|euro }} € brutto · noch gutschreibbar netto {{ rest_summe|euro }} €
+    · <a href="{{ url_for('rechnung_anzeigen', rid=original.id) }}" target="_blank">ansehen</a>
+    · <a href="{{ url_for('korrektur') }}">andere Rechnung wählen</a>
+  </div>
+  <div class="ganz umschalter breitlos">
+    <label class="{% if f.art == 'storno' %}aktiv{% endif %}"><input type="radio" name="art" value="storno" {% if f.art == 'storno' %}checked{% endif %}>Stornorechnung (komplett)</label>
+    <label class="{% if f.art == 'korrektur' %}aktiv{% endif %}"><input type="radio" name="art" value="korrektur" {% if f.art == 'korrektur' %}checked{% endif %}>Teilgutschrift / Rechnungskorrektur</label>
+  </div>
+  <label>Datum<input type="date" name="datum" value="{{ f.datum }}" required></label>
+  <label class="breit">Begründung / Text <span class="grau">(erscheint im Anschreiben)</span>
+    <textarea name="grund" placeholder="z. B. Standgebühr wegen Absage teilweise erstattet.">{{ f.grund }}</textarea></label>
+
+  <div class="ganz">
+    <table class="positionen" id="ktab">
+      <thead><tr><th class="nur-korr">Übernehmen</th><th style="width:38%">Position</th><th>Menge</th><th>Einzelpreis netto €</th><th>MwSt.</th><th class="re">max. netto</th><th class="re">Gutschrift netto</th></tr></thead>
+      <tbody>
+      {% for z in zeilen %}
+        <tr data-rest="{{ z.rest }}" data-satz="{{ z.satz }}" {% if z.rest|float <= 0 %}class="erledigt"{% endif %}>
+          <td class="nur-korr mitte"><input type="checkbox" name="pos" value="{{ z.i }}" {% if z.rest|float > 0 %}checked{% else %}disabled{% endif %}></td>
+          <td>{{ z.text }}</td>
+          <td><input name="menge_{{ z.i }}" value="{{ z.menge|menge }}" size="5" {% if z.rest|float <= 0 %}disabled{% endif %}> {{ z.einheit }}</td>
+          <td><input name="preis_{{ z.i }}" value="{{ z.preis|euro }}" size="9" {% if z.rest|float <= 0 %}disabled{% endif %}></td>
+          <td>{{ z.satz }} %</td>
+          <td class="re">{{ z.rest|euro }} €</td>
+          <td class="re betrag">0,00 €</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="grau nur-korr">Positionen abwählen, die nicht gutgeschrieben werden sollen, oder Menge bzw. Einzelpreis verringern.
+      Der Gutschriftsbetrag je Position darf den noch offenen Ursprungsbetrag nicht übersteigen.</p>
+    <table class="summen" id="summen"></table>
+    <p id="fehler" class="meldung fehler" style="display:none"></p>
+  </div>
+  <div class="knoepfe ganz">
+    <button id="absenden">Anlegen</button>
+    <span class="grau">Erhält die nächste fortlaufende Nummer. Beträge erscheinen mit negativem Vorzeichen.</span>
+  </div>
+</form>
+{% endif %}
+{% endblock %}
+{% block skript %}
+{% if original %}
+<script>
+function z(t){ t=(t||'').trim().replace('€','').replace(/\s/g,''); if(t.includes(',')) t=t.replace(/\./g,'').replace(',','.'); const n=parseFloat(t); return isNaN(n)?0:n; }
+function r2(n){ return Math.round((n+Number.EPSILON)*100)/100; }
+function eu(n){ return n.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function art(){ return document.querySelector('input[name=art]:checked').value; }
+function rechnen(){
+  const storno = art()==='storno';
+  document.querySelectorAll('.nur-korr').forEach(e=>e.style.display=storno?'none':'');
+  document.querySelectorAll('.umschalter label').forEach(l=>l.classList.toggle('aktiv', l.querySelector('input').checked));
+  const g={}; let fehler=[], summe=0;
+  document.querySelectorAll('#ktab tbody tr').forEach(tr=>{
+    const rest=parseFloat(tr.dataset.rest), cb=tr.querySelector('input[type=checkbox]');
+    const m=tr.querySelector('input[name^=menge_]'), p=tr.querySelector('input[name^=preis_]');
+    if(m){ m.readOnly=storno; p.readOnly=storno; }
+    let betrag=0;
+    if(rest>0){
+      if(storno) betrag=rest;
+      else if(cb.checked) betrag=r2((m.value.trim()===''?1:z(m.value))*z(p.value));
+    }
+    const zuHoch = !storno && betrag>rest+0.0001;
+    if(m){ m.classList.toggle('zu-hoch', zuHoch); p.classList.toggle('zu-hoch', zuHoch); }
+    if(zuHoch) fehler.push(tr.cells[1].textContent.trim()+': max. '+eu(rest)+' €');
+    tr.querySelector('.betrag').textContent = betrag? '-'+eu(betrag)+' €' : '0,00 €';
+    tr.style.opacity = (!storno && rest>0 && !cb.checked) ? .45 : 1;
+    if(betrag>0){ g[tr.dataset.satz]=(g[tr.dataset.satz]||0)+betrag; summe+=betrag; }
+  });
+  let html='<tr><td>Nettobetrag</td><td class="re">'+eu(-r2(summe))+' €</td></tr>', st=0;
+  Object.keys(g).sort((a,b)=>b-a).forEach(s=>{ const t=r2(g[s]*s/100); st+=t; html+='<tr><td>'+s+' % MwSt. auf '+eu(-r2(g[s]))+' €</td><td class="re">'+eu(-t)+' €</td></tr>'; });
+  html+='<tr class="gesamt"><td>Gutschrift gesamt</td><td class="re">'+eu(-r2(summe+st))+' €</td></tr>';
+  document.getElementById('summen').innerHTML=html;
+  const f=document.getElementById('fehler');
+  if(!storno && summe<=0) fehler.push('Bitte mindestens eine Position mit Betrag auswählen.');
+  f.style.display=fehler.length?'block':'none'; f.textContent='Nicht möglich: '+fehler.join(' · ');
+  document.getElementById('absenden').disabled = fehler.length>0;
+  document.getElementById('absenden').textContent = storno ? 'Stornorechnung anlegen' : 'Teilgutschrift anlegen';
+}
+function pruefen(){
+  if(!confirm((art()==='storno'?'Stornorechnung':'Teilgutschrift')+' jetzt endgültig anlegen?')) return false;
+  window.open('about:blank','rechnungspdf'); return true;
+}
+document.getElementById('kf').addEventListener('input', rechnen);
+document.getElementById('kf').addEventListener('change', rechnen);
+rechnen();
+</script>
+{% endif %}
+{% endblock %}

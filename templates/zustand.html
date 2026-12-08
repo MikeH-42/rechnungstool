@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titel %}Hinweis{% endblock %}
+{% block inhalt %}
+{% if status.art == 'gesperrt' %}
+<h1>Rechnungstool ist auf einem anderen PC geöffnet</h1>
+{% else %}
+<h1>Datenordner nicht erreichbar</h1>
+{% endif %}
+<div class="meldung fehler">{{ status.meldung }}</div>
+{% if status.art != 'gesperrt' %}
+<p>Damit keine Daten an falscher Stelle landen, arbeitet das Tool erst weiter, wenn der Datenordner wieder erreichbar ist.
+Prüfen Sie die Netzwerkverbindung bzw. ob das Netzlaufwerk verbunden ist.</p>
+{% endif %}
+<div class="knoepfe">
+  <form method="post" action="{{ url_for('erneut') }}"><button>Erneut versuchen</button></form>
+  {% if status.art != 'gesperrt' %}<a href="{{ url_for('einrichtung') }}">Anderen Datenordner wählen</a>{% endif %}
+</div>
+{% endblock %}

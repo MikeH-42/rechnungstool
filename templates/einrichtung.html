@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titel %}{% if erst %}Willkommen{% else %}Datenordner{% endif %}{% endblock %}
+{% block inhalt %}
+{% if erst %}
+<h1>Willkommen beim Rechnungstool</h1>
+<p>Bevor es losgeht, legen Sie fest, wo Ihre Daten gespeichert werden (Kunden, Rechnungen, Einstellungen, Logo).
+Danach tragen Sie unter „Einstellungen“ Ihre Firmendaten und die erste Rechnungsnummer ein.</p>
+{% else %}
+<h1>Datenordner</h1>
+{% if status.art == 'speicherort' %}<div class="meldung fehler">{{ status.meldung }}</div>{% endif %}
+<p>Aktuell: <code>{{ datenbank }}</code></p>
+{% endif %}
+
+<section class="karte">
+  <form method="post" class="formular" id="ordnerformular">
+    <label class="ganz">Datenordner
+      <span class="mit-knopf"><input name="ordner" id="ordner" value="{{ vorschlag }}" required>
+      <button type="button" class="hell ordnerwahl" data-ziel="ordner">Ordner auswählen …</button></span>
+    </label>
+    <div class="ganz grau">
+      <p><strong>Nur dieser PC:</strong> Vorschlag übernehmen (Ordner „Rechnungstool-Daten“ in Ihren Dokumenten).</p>
+      <p><strong>Mehrere PCs mit denselben Daten:</strong> einen Ordner auf dem Netzlaufwerk bzw. NAS wählen, z. B.
+        <code>\\Server\Freigabe\Rechnungstool-Daten</code> oder <code>M:\Buchhaltung\Rechnungstool-Daten</code>.
+        Auf den anderen PCs bei der Einrichtung denselben Ordner wählen. Das Tool kann immer nur auf einem PC gleichzeitig geöffnet sein.</p>
+      <p><strong>Daten schon vorhanden?</strong> Einfach den Ordner wählen, in dem die Datei <code>rechnungstool.sqlite</code> liegt – sie wird übernommen.</p>
+      <p>Bitte den Datenordner regelmäßig sichern (z. B. auf einen USB-Stick oder per Datensicherung des NAS).</p>
+    </div>
+    {% if aktuell %}
+    <label class="ganz zeile"><input type="checkbox" name="mitnehmen" value="1" checked>
+      Bisherige Daten in den neuen Ordner kopieren (nur wenn dort noch keine Daten liegen)</label>
+    {% endif %}
+    <div class="knoepfe ganz"><button>{% if erst %}Weiter{% else %}Datenordner übernehmen{% endif %}</button>
+      {% if not erst and status.art != 'speicherort' %}<a href="{{ url_for('einstellungen_seite') }}">Abbrechen</a>{% endif %}
+    </div>
+  </form>
+  {% if status.art == 'speicherort' %}
+  <form method="post" action="{{ url_for('erneut') }}"><button class="hell">Bisherigen Ordner erneut versuchen</button></form>
+  {% endif %}
+</section>
+{% endblock %}

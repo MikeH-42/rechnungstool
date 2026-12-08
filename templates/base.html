@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>{% block titel %}Rechnungstool{% endblock %}{% if firma.kurz or firma.name %} – {{ firma.kurz or firma.name }}{% endif %}</title>
+<link rel="icon" href="{{ url_for('static', filename='rechnungstool.ico') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+{% block kopf %}{% endblock %}
+</head>
+<body>
+<header>
+  <strong>Rechnungstool</strong> <span class="grau">{{ firma.name }}</span>
+  <nav>
+    <a href="{{ url_for('rechnung_neu') }}">Neue Rechnung</a>
+    <a href="{{ url_for('rechnungen') }}">Rechnungen</a>
+    <a href="{{ url_for('korrektur') }}">Storno/Gutschrift</a>
+    <a href="{{ url_for('kunden') }}">Kunden</a>
+    <a href="{{ url_for('kunde_neu') }}">Neuer Kunde</a>
+    <a href="{{ url_for('kunden_import_seite') }}">Excel-Import</a>
+    <a href="{{ url_for('einstellungen_seite') }}">Einstellungen</a>
+    <a href="{{ url_for('hilfe') }}" target="_blank">Hilfe</a>
+    {% if desktop %}<form method="post" action="{{ url_for('beenden') }}" class="beenden"
+      onsubmit="return confirm('Rechnungstool beenden?')"><button title="Rechnungstool beenden">Beenden</button></form>{% endif %}
+  </nav>
+</header>
+<main>
+  {% if einrichtung_offen and request.endpoint != 'einstellungen_seite' %}
+    <div class="meldung fehler">Einrichtung noch nicht abgeschlossen – bitte unter
+      <a href="{{ url_for('einstellungen_seite') }}">Einstellungen</a> eintragen: {{ einrichtung_offen|join(', ') }}.</div>
+  {% endif %}
+  {% for kat, text in get_flashed_messages(with_categories=true) %}
+    <div class="meldung {{ kat }}">{{ text }}</div>
+  {% endfor %}
+  {% block inhalt %}{% endblock %}
+</main>
+<footer class="grau">Rechnungstool {{ version }} · Daten: {{ datenbank }} · geöffnet auf PC {{ rechner }}</footer>
+<script src="{{ url_for('static', filename='sortieren.js') }}"></script>
+<script src="{{ url_for('static', filename='programm.js') }}"></script>
+{% block skript %}{% endblock %}
+</body>
+</html>

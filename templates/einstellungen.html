@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block titel %}Einstellungen{% endblock %}
+{% block inhalt %}
+<h1>Einstellungen</h1>
+<nav class="sprungleiste">
+  <a href="#datenordner">Datenordner</a><a href="#firma">Stammdaten</a><a href="#vorlage">Rechnungsvorlage</a><a href="#nummern">Rechnungsnummer</a>
+  <a href="#jahreswechsel">Jahreswechsel</a><a href="#zahlung">Zahlungsziele</a><a href="#vorschlaege">Vorschläge</a><a href="#positionen">Feste Positionen</a>
+</nav>
+
+<section id="datenordner" class="karte">
+  <h2>Datenordner</h2>
+  <p>Kunden, Rechnungen, Einstellungen und Logo liegen in <code>{{ datenordner }}</code>.
+    Diesen Ordner regelmäßig sichern.</p>
+  <p><a class="knopf" href="{{ url_for('einrichtung') }}">Datenordner wechseln …</a>
+    <span class="grau">z. B. auf ein Netzlaufwerk, damit mehrere PCs dieselben Daten nutzen</span></p>
+</section>
+
+<section id="firma" class="karte">
+  <h2>Stammdaten (für Rechnung und E-Rechnung)</h2>
+  <p class="grau">Mit * markierte Felder sind für eine gültige E-Rechnung (ZUGFeRD/XRechnung) nötig, außerdem USt-IdNr. oder Steuernummer.
+  Änderungen gelten für neue Rechnungen – bestehende Rechnungen behalten ihre Daten.</p>
+  <form method="post" class="formular">
+    <input type="hidden" name="bereich" value="firma">
+    {% for k, lbl in felder %}
+      <label class="{% if k in ('name','strasse','email','bank') %}breit{% endif %}">{{ lbl }}
+        <input name="{{ k }}" value="{{ e.firma[k] or '' }}" {% if k in pflicht %}required{% endif %}></label>
+    {% endfor %}
+    <div class="knoepfe ganz"><button>Stammdaten speichern</button></div>
+  </form>
+</section>
+
+<section id="vorlage" class="karte">
+  <h2>Rechnungsvorlage</h2>
+  <form method="post" class="formular" enctype="multipart/form-data">
+    <input type="hidden" name="bereich" value="vorlage">
+    {% if logo_da %}
+    <div class="logo-vorschau"><img src="{{ url_for('logo') }}?v={{ range(1000)|random }}" alt="Logo"></div>
+    <label class="breit">Logo austauschen (PNG oder JPG, erscheint oben rechts)<input type="file" name="logo" accept=".png,.jpg,.jpeg">
+      <span class="zeile"><input type="checkbox" name="logo_entfernen" value="1"> Logo entfernen</span></label>
+    {% else %}
+    <div class="logo-vorschau grau">Noch kein Logo</div>
+    <label class="breit">Logo hochladen (PNG oder JPG, erscheint oben rechts)<input type="file" name="logo" accept=".png,.jpg,.jpeg"></label>
+    {% endif %}
+    <label class="ganz">Kopfzeile oben links (eine Zeile pro Zeile)<textarea name="slogan" rows="2">{{ e.firma.slogan_zeilen|join('\n') }}</textarea></label>
+    <label class="ganz">Schlusssatz Rechnung <span class="grau">({faellig} = Fälligkeitsdatum)</span><input name="schluss_rechnung" value="{{ e.vorlage.schluss_rechnung }}"></label>
+    <label class="ganz">Schlusssatz Storno/Gutschrift <span class="grau">({betrag} = Betrag)</span><input name="schluss_gutschrift" value="{{ e.vorlage.schluss_gutschrift }}"></label>
+    <label class="breit">Dankessatz<input name="dank" value="{{ e.vorlage.dank }}"></label>
+    <label>Grußformel<input name="gruss" value="{{ e.vorlage.gruss }}"></label>
+    <label>Unterschrift (Name)<input name="unterschrift" value="{{ e.vorlage.unterschrift }}"></label>
+    <label class="ganz">Ablageordner für PDFs <span class="grau">(leer = {{ standard_ablage }})</span>
+      <span class="mit-knopf"><input name="ablage" id="ablage" value="{{ e.ablage }}" placeholder="{{ standard_ablage }}">
+      <button type="button" class="hell ordnerwahl" data-ziel="ablage">Ordner auswählen …</button></span></label>
+    <div class="knoepfe ganz"><button>Vorlage speichern</button></div>
+  </form>
+</section>
+
+<section id="nummern" class="karte">
+  <h2>Erste Rechnungsnummer</h2>
+  {% if e.nummern.fixiert %}
+    <p>🔒 Festgeschrieben{% if e.nummern.am and e.nummern.am != 'übernommen' %} am {{ e.nummern.am|datum }}{% endif %}:
+      erste Rechnung im Tool <strong>{{ '%03d'|format(e.nummern.erste) }}/{{ e.nummern.jahr }}</strong>. Dies kann nicht mehr geändert werden.</p>
+    <p>Nächste Nummer (bei Leistungsdatum heute): <strong>{{ vorschau }}</strong></p>
+  {% else %}
+    <p>Lege fest, mit welcher Nummer das Tool beginnt (z. B. 158 im Jahr 2026, wenn 157/2026 die letzte von Hand geschriebene Rechnung war).
+      <strong>Nach dem Festschreiben ist keine Änderung mehr möglich.</strong></p>
+    <form method="post" class="formular" onsubmit="return confirm('Erste Rechnungsnummer ' + String(this.erste.value).padStart(3,'0') + '/' + this.jahr.value + ' festschreiben?\n\nDies kann danach NICHT mehr geändert werden.')">
+      <input type="hidden" name="bereich" value="nummern">
+      <label>Jahr<input type="number" name="jahr" value="{{ heute.year }}" min="2000" max="2100" required></label>
+      <label>Erste Rechnungsnummer im Tool<input type="number" name="erste" value="1" min="1" required></label>
+      <div class="knoepfe"><button>Festschreiben</button></div>
+    </form>
+  {% endif %}
+</section>
+
+<section id="jahreswechsel" class="karte">
+  <h2>Jahreswechsel</h2>
+  {% if offen %}
+    <p>Offenes Rechnungsjahr: <strong>{{ offen }}</strong>. Solange der Jahreswechsel nicht durchgeführt ist, entscheidet das
+      <strong>Leistungsdatum</strong> über das Jahr der Rechnungsnummer (Leistung in {{ offen }} → Nummer …/{{ offen }},
+      Leistung in {{ offen + 1 }} → Nummer …/{{ offen + 1 }}).</p>
+    <form method="post" id="jwform">
+      <input type="hidden" name="bereich" value="jahreswechsel">
+      <input type="hidden" name="bestaetigung" id="bestaetigung">
+      <button type="button" class="warnknopf" onclick="jahreswechsel()">Jahreswechsel: {{ offen }} abschließen → {{ offen + 1 }}</button>
+    </form>
+    {% if heute.year <= offen %}<p class="grau">Hinweis: Das Jahr {{ offen }} ist laut Kalender noch nicht vorbei.</p>{% endif %}
+  {% else %}
+    <p class="grau">Erst möglich, wenn die erste Rechnungsnummer festgeschrieben ist.</p>
+  {% endif %}
+</section>
+
+<section id="zahlung" class="karte">
+  <h2>Zahlungsziele</h2>
+  <form method="post" class="formular">
+    <input type="hidden" name="bereich" value="zahlung">
+    <label class="breit">Auswahl in der Rechnungsmaske (Tage, mit Komma getrennt)<input name="zahlungsziele" value="{{ e.zahlungsziele|join(', ') }}"></label>
+    <label>Standard (Tage)<input type="number" min="0" name="zahlungsziel_standard" value="{{ e.zahlungsziel_standard }}"></label>
+    <div class="knoepfe ganz"><button>Speichern</button></div>
+  </form>
+</section>
+
+<section id="vorschlaege" class="karte">
+  <h2>Vorschläge für Betreff und Einleitungstext</h2>
+  <form method="post" class="formular">
+    <input type="hidden" name="bereich" value="vorschlaege">
+    <label>Betreff – Vorschläge (einer pro Zeile)<textarea name="betreff1" rows="4">{{ e.vorschlaege.betreff1|join('\n') }}</textarea></label>
+    <label>Betreff Zeile 2 – Vorschläge (einer pro Zeile)<textarea name="betreff2" rows="4">{{ e.vorschlaege.betreff2|join('\n') }}</textarea></label>
+    <label>Einleitungstext (Standard)<textarea name="text" rows="4">{{ e.vorschlaege.text }}</textarea></label>
+    <p class="ganz grau">Gibt es genau einen Vorschlag, wird er in neuen Rechnungen vorausgefüllt; bei mehreren erscheinen sie als Auswahlliste im Feld.</p>
+    <div class="knoepfe ganz"><button>Speichern</button></div>
+  </form>
+</section>
+
+<section id="positionen" class="karte">
+  <h2>Feste Rechnungspositionen</h2>
+  <p class="grau">Stehen in der Rechnungsmaske im Feld „Beschreibung“ zur Auswahl; Einzelpreis, Einheit und MwSt. werden dann übernommen und können noch angepasst werden.</p>
+  <form method="post">
+    <input type="hidden" name="bereich" value="positionen">
+    <table class="positionen">
+      <thead><tr><th style="width:50%">Beschreibung</th><th>Einheit</th><th>Einzelpreis netto €</th><th>MwSt.</th><th></th></tr></thead>
+      <tbody id="vpos">
+      {% for v in e.positionen + [{'text':'','einheit':'','preis':'','satz':'19'}] %}
+        <tr>
+          <td><input name="v_text" value="{{ v.text }}" placeholder="neue Position …"></td>
+          <td><input name="v_einheit" value="{{ v.einheit }}" size="6"></td>
+          <td><input name="v_preis" value="{{ v.preis|euro if v.preis else '' }}" size="9"></td>
+          <td><select name="v_satz">{% for s in ['19','7'] %}<option value="{{ s }}" {% if v.satz|string == s %}selected{% endif %}>{{ s }} %</option>{% endfor %}</select></td>
+          <td><button type="button" class="klein" onclick="this.closest('tr').remove()" title="entfernen">✕</button></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <button type="button" class="hell" onclick="const tb=document.getElementById('vpos'),tr=tb.rows[tb.rows.length-1].cloneNode(true);tr.querySelectorAll('input').forEach(i=>i.value='');tb.appendChild(tr);">+ Zeile</button>
+    <div class="knoepfe" style="margin-top:12px"><button>Positionen speichern</button></div>
+  </form>
+</section>
+{% endblock %}
+{% block skript %}
+<script>
+function jahreswechsel(){
+  {% if offen %}
+  const alt = {{ offen }}, neu = {{ offen + 1 }};
+  if(!confirm('JAHRESWECHSEL\n\nDas Rechnungsjahr ' + alt + ' wird abgeschlossen. Danach sind KEINE Rechnungen mehr für ' + alt +
+     ' möglich; alle neuen Rechnungen erhalten Nummern im Jahr ' + neu + ' (beginnend mit 001/' + neu + ').\n\nDies kann NICHT rückgängig gemacht werden.\n\nFortfahren?')) return;
+  const eingabe = prompt('Zur Sicherheit bitte das neue Jahr eintippen (' + neu + '):');
+  if(eingabe === null) return;
+  if(eingabe.trim() !== String(neu)){ alert('Eingabe stimmt nicht – Jahreswechsel wurde NICHT durchgeführt.'); return; }
+  document.getElementById('bestaetigung').value = eingabe.trim();
+  document.getElementById('jwform').submit();
+  {% endif %}
+}
+</script>
+{% endblock %}

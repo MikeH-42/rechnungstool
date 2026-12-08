@@ -1,0 +1,96 @@
+body { font-family: "Segoe UI", Arial, sans-serif; margin: 0; background: #f5f6f8; color: #222; }
+header { background: #1f3a5f; color: #fff; padding: 12px 24px; display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+header .grau { color: #b8c4d6; }
+header nav { margin-left: auto; display: flex; gap: 18px; }
+header nav a { color: #fff; text-decoration: none; }
+header nav a:hover { text-decoration: underline; }
+main { max-width: 1100px; margin: 24px auto; padding: 0 24px; }
+h1 { font-weight: 600; }
+.grau { color: #888; font-weight: normal; }
+.meldung { padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; }
+.meldung.ok { background: #e3f4e6; } .meldung.fehler { background: #fbe3e3; }
+.suche { display: flex; gap: 8px; margin-bottom: 14px; align-items: center; }
+.suche input { flex: 1; padding: 8px; font-size: 15px; }
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e3e6ea; font-size: 14px; }
+th { background: #eef1f5; }
+tbody tr { cursor: pointer; } tbody tr:hover { background: #f0f5fb; }
+.formular { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 16px; background: #fff; padding: 20px; border-radius: 8px; }
+.formular label { display: flex; flex-direction: column; font-size: 13px; color: #555; gap: 4px; }
+.formular .breit { grid-column: span 2; }
+input, select, textarea { padding: 7px; font-size: 14px; border: 1px solid #c8ced6; border-radius: 4px; font-family: inherit; }
+textarea { min-height: 60px; }
+button { background: #1f3a5f; color: #fff; border: 0; padding: 8px 18px; border-radius: 4px; cursor: pointer; font-size: 14px; }
+.knoepfe { display: flex; gap: 16px; align-items: center; }
+.re { text-align: right; }
+.formular .ganz { grid-column: 1 / -1; }
+.formular .mitte { justify-content: flex-end; }
+a.knopf { background: #1f3a5f; color: #fff; padding: 8px 14px; border-radius: 4px; text-decoration: none; }
+button.hell { background: #e7ecf3; color: #1f3a5f; margin-top: 8px; }
+button.klein { background: transparent; color: #a33; padding: 4px 8px; }
+table.positionen input, table.positionen select { width: 100%; box-sizing: border-box; }
+table.positionen tbody tr { cursor: default; } table.positionen tbody tr:hover { background: none; }
+table.summen { width: 360px; margin: 12px 0 0 auto; } table.summen td { border: 0; padding: 4px 10px; }
+tr.gesamt td { font-weight: 700; border-top: 2px solid #333 !important; }
+.aktionen { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
+.blatt { background: #fff; width: 210mm; min-height: 297mm; box-sizing: border-box; padding: 18mm 20mm 14mm 25mm; margin: 0 auto; box-shadow: 0 2px 10px rgba(0,0,0,.15); font-size: 11pt; line-height: 1.4; display: flex; flex-direction: column; }
+.blatt .briefkopf { display: flex; justify-content: space-between; align-items: flex-start; } .blatt .briefkopf img { width: 45mm; } .blatt .slogan { font-family: "Times New Roman", "Liberation Serif", serif; font-size: 20pt; font-weight: bold; font-style: italic; line-height: 1.2; }
+.blatt .absender { font-size: 7.5pt; text-decoration: underline; margin-top: 6mm; }
+.blatt .empfaenger { margin-top: 3mm; min-height: 30mm; }
+.blatt .ortdatum { text-align: right; margin: 6mm 0; }
+.blatt .betreff { font-weight: 700; margin-bottom: 5mm; }
+.blatt table.rpos { margin: 4mm 0; } .blatt table.rpos tbody tr { cursor: default; }
+.blatt table.rpos th, .blatt table.rpos td { font-size: 10pt; padding: 4px 6px; }
+.blatt table.rsum { width: 90mm; margin: 0 0 6mm auto; background: none; } .blatt table.rsum td { border: 0; padding: 2px 6px; font-size: 10.5pt; }
+.blatt .fuss { margin-top: auto; display: flex; justify-content: space-between; font-size: 7.5pt; color: #444; border-top: 1px solid #999; padding-top: 3mm; }
+@media print {
+  header, .nicht-drucken, .meldung { display: none !important; }
+  body { background: #fff; } main { margin: 0; padding: 0; max-width: none; }
+  .blatt { box-shadow: none; margin: 0; }
+  @page { size: A4; margin: 0; }
+}
+.kacheln { display: flex; gap: 14px; margin-bottom: 16px; }
+.kachel { background: #fff; border-radius: 8px; padding: 12px 18px; display: flex; flex-direction: column; min-width: 170px; }
+.kachel strong { font-size: 22px; } .kachel.warnung strong { color: #b3261e; }
+.umschalter { display: flex; border: 1px solid #c8ced6; border-radius: 4px; overflow: hidden; }
+.umschalter label { padding: 7px 14px; cursor: pointer; background: #fff; font-size: 14px; }
+.umschalter label.aktiv { background: #1f3a5f; color: #fff; }
+.umschalter input { display: none; }
+table.rliste tbody tr { cursor: default; }
+table.rliste td.mitte, table.rliste th.mitte { text-align: center; }
+table.rliste input.bezahlt { width: 18px; height: 18px; cursor: pointer; }
+table.rliste input.bezahltdatum { padding: 3px; font-size: 13px; }
+tr.ueberfaellig td { background: #fdf0ef; }
+tr.erledigt td { color: #6b7280; }
+.marke { background: #b3261e; color: #fff; border-radius: 3px; padding: 1px 6px; font-size: 11px; }
+tfoot td { background: #eef1f5; font-size: 14px; }
+footer { max-width: 1100px; margin: 0 auto 20px; padding: 0 24px; font-size: 12px; }
+th.sortkopf { cursor: pointer; user-select: none; white-space: nowrap; }
+th.sortkopf:hover { background: #e2e7ee; }
+th.sortkopf::after { content: " ⇅"; color: #aab; font-size: 11px; }
+th.sortkopf[data-richtung="auf"]::after { content: " ▲"; color: #1f3a5f; }
+th.sortkopf[data-richtung="ab"]::after { content: " ▼"; color: #1f3a5f; }
+.leistung { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #555; }
+.leistung .haken { flex-direction: row; align-items: center; gap: 6px; color: #222; font-size: 14px; }
+.leistung .zeile2 { display: flex; gap: 6px; align-items: center; }
+.leistung .zeile2 input { width: 100%; }
+a.hellknopf { background: #e7ecf3; color: #1f3a5f; padding: 8px 14px; border-radius: 4px; text-decoration: none; font-size: 14px; }
+.marke.storno { background: #6a1b9a; } .marke.korrektur { background: #ef6c00; } .marke.grauton { background: #9aa3ad; }
+a.marke { text-decoration: none; }
+tr.gutschrift td { color: #6a1b9a; }
+input.zu-hoch { border-color: #b3261e; background: #fdf0ef; }
+.karte { background: #fff; border-radius: 8px; padding: 6px 20px 18px; margin-bottom: 18px; }
+.karte .formular { padding: 0; }
+.karte h2 { font-size: 18px; margin: 14px 0 6px; }
+.sprungleiste { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; font-size: 14px; }
+.logo-vorschau img { max-height: 80px; max-width: 200px; border: 1px solid #e3e6ea; padding: 4px; background: #fff; }
+button.warnknopf { background: #b3261e; }
+.mit-knopf { display: flex; gap: 8px; } .mit-knopf input { flex: 1; } .mit-knopf button { margin-top: 0; white-space: nowrap; }
+.zeile { flex-direction: row !important; align-items: center; gap: 8px; }
+form.beenden { display: inline; } form.beenden button { background: transparent; border: 1px solid #b8c4d6; padding: 2px 10px; font-size: 14px; }
+code { background: #eef1f5; padding: 1px 4px; border-radius: 3px; }
+
+/* Rückfrage vor dem Erzeugen */
+dialog.rueckfrage { border: none; border-radius: 8px; padding: 1.5em 2em; max-width: 34em; box-shadow: 0 8px 30px rgba(0,0,0,.3); }
+dialog.rueckfrage::backdrop { background: rgba(0,0,0,.35); }
+dialog.rueckfrage .knoepfe { display: flex; gap: .8em; margin-top: 1.2em; }
