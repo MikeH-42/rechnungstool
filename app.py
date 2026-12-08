@@ -54,7 +54,7 @@ def firma():
         logo_da = einstellungen.logo_web() is not None
     return {"firma": f, "datenbank": str(config.DATENBANK) if config.DATENBANK else "noch nicht eingerichtet",
             "rechner": netzwerk.rechnername(), "version": config.VERSION, "einrichtung_offen": offen,
-            "logo_da": logo_da, "desktop": STATUS["desktop"]}
+            "logo_da": logo_da, "desktop": STATUS["desktop"], "mandant": config.MANDANT}
 
 
 @app.template_filter("euro")
@@ -579,7 +579,7 @@ def kunden_import_seite():
 START_HINWEIS = []
 
 # Seiten, die auch ohne (erreichbaren) Datenordner funktionieren
-OHNE_DATEN = {"static", "hilfe", "einrichtung", "ordner_waehlen", "beenden", "erneut", "api_aktiv", "api_kennung"}
+OHNE_DATEN = {"static", "hilfe", "einrichtung", "weitere_firma", "firma_starten", "ordner_waehlen", "beenden", "erneut", "api_aktiv", "api_kennung"}
 LETZTE_AKTIVITAET = [time.time()]
 
 
@@ -648,6 +648,13 @@ def _ordner_bestimmen(eingabe):
     return p, False
 
 
+def _gleicher_ordner(a, b):
+    try:
+        return Path(a).resolve() == Path(b).resolve()
+    except OSError:
+        return str(a).lower() == str(b).lower()
+
+
 def _im_programmordner(p):
     try:
         Path(p).resolve().relative_to(config.BASIS.parent.resolve())
@@ -663,6 +670,10 @@ def einrichtung():
     if request.method == "POST":
         try:
             ziel, vorhanden = _ordner_bestimmen(eingabe)
+            belegt = [o for o in config.andere_datenordner() if _gleicher_ordner(o, ziel)]
+            if belegt:
+                raise ValueError(f"Der Ordner {ziel} gehört schon zu einer anderen Firma auf diesem PC. "
+                                 "Jede Firma braucht ihren eigenen Datenordner.")
             if _im_programmordner(ziel):
                 raise ValueError("Bitte einen Ordner außerhalb des Programmordners wählen "
                                  "(sonst gehen die Daten bei einer Deinstallation verloren).")
@@ -742,6 +753,90 @@ def erneut():
     return redirect(url_for("rechnungen"))
 
 
+# ---------- Weitere Firmen auf diesem PC ----------
+
+def _python_ohne_fenster():
+    exe = Path(sys.executable)
+    ohne = exe.with_name("pythonw.exe")
+    return ohne if ohne.exists() else exe
+
+
+def _dateiname(name):
+    return re.sub(r'[<>:"/\\|?*]+', " ", name).strip()[:60]
+
+
+def verknuepfung_anlegen(name):
+    """Legt auf dem Desktop „Rechnungstool - <Firma>“ an, das diese Firma startet. Liefert den Pfad oder ''."""
+    if os.name != "nt":
+        return ""
+    skript = (
+        "$d = [Environment]::GetFolderPath('Desktop');"
+        "$l = Join-Path $d ('Rechnungstool - ' + $env:RT_NAME + '.lnk');"
+        "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($l);"
+        "$s.TargetPath = $env:RT_PY;"
+        "$s.Arguments = '\"' + $env:RT_APP + '\" --firma \"' + $env:RT_FIRMA + '\"';"
+        "$s.WorkingDirectory = $env:RT_ORDNER;"
+        "$s.IconLocation = $env:RT_ICO + ',0';"
+        "$s.Description = 'Rechnungstool für ' + $env:RT_FIRMA;"
+        "$s.Save();"
+        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;"
+        "[Console]::Out.Write($l)"
+    )
+    umgebung = {**os.environ, "RT_NAME": _dateiname(name), "RT_FIRMA": name.replace('"', "'"),
+                "RT_PY": str(_python_ohne_fenster()), "RT_APP": str(config.BASIS / "app.py"),
+                "RT_ORDNER": str(config.BASIS), "RT_ICO": str(config.BASIS / "static" / "rechnungstool.ico")}
+    try:
+        ergebnis = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", skript],
+                                  capture_output=True, timeout=60, env=umgebung,
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return ergebnis.stdout.decode("utf-8", "replace").strip()
+    except Exception as e:
+        print(f"Verknüpfung für {name} nicht angelegt: {e}")
+        return ""
+
+
+def firma_starten_prozess(name):
+    """Startet das Tool für eine Firma als eigenes Programm (öffnet selbst den Browser)."""
+    argumente = [str(_python_ohne_fenster()), str(config.BASIS / "app.py")] + (["--firma", name] if name else [])
+    subprocess.Popen(argumente, cwd=str(config.BASIS), close_fds=True,
+                     creationflags=getattr(subprocess, "DETACHED_PROCESS", 0)
+                     | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+
+
+@app.route("/weitere_firma", methods=["GET", "POST"])
+def weitere_firma():
+    if request.method == "POST":
+        name = re.sub(r"\s+", " ", request.form.get("name", "")).strip()
+        if not config.mandant_kuerzel(name):
+            flash("Bitte einen Namen für die Firma eingeben (Buchstaben oder Ziffern).", "fehler")
+        elif config.mandant_kuerzel(name) in [m["kuerzel"] for m in config.mandanten_lesen()]:
+            flash(f"Eine Firma „{name}“ gibt es auf diesem PC schon. Unten auf „Öffnen“ klicken.", "fehler")
+        else:
+            config.mandant_merken(name)
+            lnk = verknuepfung_anlegen(name)
+            if STATUS["desktop"]:
+                firma_starten_prozess(name)
+            flash(f"Firma „{name}“ angelegt."
+                  + (f" Auf dem Desktop liegt jetzt das Symbol „{Path(lnk).stem}“." if lnk else "")
+                  + " Sie öffnet sich gleich in einem neuen Browser-Tab und startet mit der Ersteinrichtung "
+                    "(eigener Datenordner, eigene Firmendaten, eigene Rechnungsnummern).", "ok")
+        return redirect(url_for("weitere_firma"))
+    return render_template("weitere_firma.html", firmen=config.mandanten_lesen())
+
+
+@app.route("/firma_starten", methods=["POST"])
+def firma_starten():
+    name = request.form.get("name", "")
+    if request.form.get("symbol"):
+        lnk = verknuepfung_anlegen(name)
+        flash(f"Desktop-Symbol „{Path(lnk).stem}“ angelegt." if lnk else "Desktop-Symbol konnte nicht angelegt werden.",
+              "ok" if lnk else "fehler")
+    elif STATUS["desktop"]:
+        firma_starten_prozess(name)
+        flash(f"„{name or 'Hauptfirma'}“ wird in einem neuen Browser-Tab geöffnet.", "ok")
+    return redirect(url_for("weitere_firma"))
+
+
 @app.route("/hilfe")
 def hilfe():
     if not (config.BASIS / "static" / "anleitung.html").exists():
@@ -756,7 +851,7 @@ def api_aktiv():
 
 @app.route("/api/kennung")
 def api_kennung():
-    return {"programm": "Rechnungstool", "version": config.VERSION}
+    return {"programm": "Rechnungstool", "version": config.VERSION, "firma": config.MANDANT}
 
 
 def _beenden_nach(sekunden):
@@ -805,7 +900,8 @@ def _laufende_instanz():
     for port in range(PORT, PORT + 10):
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/kennung", timeout=1) as antwort:
-                if json.loads(antwort.read().decode("utf-8")).get("programm") == "Rechnungstool":
+                kennung = json.loads(antwort.read().decode("utf-8"))
+                if kennung.get("programm") == "Rechnungstool" and (kennung.get("firma") or "") == config.MANDANT:
                     return port
         except Exception:
             continue
@@ -824,12 +920,30 @@ def _freier_port():
     raise SystemExit("Kein freier Port zwischen 5050 und 5059 gefunden.")
 
 
+def _argumente(argv):
+    """--firma "Name": weitere Firma mit eigenem Datenordner; --neue-firma: Seite „Weitere Firma anlegen“ öffnen."""
+    firma, seite = "", ""
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--firma" and i + 1 < len(argv):
+            firma = argv[i + 1]
+            i += 1
+        elif argv[i].startswith("--firma="):
+            firma = argv[i].split("=", 1)[1]
+        elif argv[i] == "--neue-firma":
+            seite = "/weitere_firma"
+        i += 1
+    return firma, seite
+
+
 def main():
+    firma, seite = _argumente(sys.argv[1:])
+    config.setze_mandant(firma)
     _protokoll_einrichten()
     port = _laufende_instanz()
     if port:
         # Tool läuft bereits (z. B. zweiter Doppelklick): nur den Browser öffnen
-        webbrowser.open(f"http://127.0.0.1:{port}")
+        webbrowser.open(f"http://127.0.0.1:{port}{seite}")
         return
     port = _freier_port()
     STATUS["desktop"] = True
@@ -841,7 +955,7 @@ def main():
         STATUS.update(art="speicherort", meldung="Die Daten konnten nicht geöffnet werden. Details stehen in "
                                                   f"{config.PROTOKOLL}.")
     threading.Thread(target=_leerlauf_ueberwachen, args=(60,), daemon=True).start()
-    threading.Timer(1.0, lambda: webbrowser.open(f"http://127.0.0.1:{port}")).start()
+    threading.Timer(1.0, lambda: webbrowser.open(f"http://127.0.0.1:{port}{seite}")).start()
     app.run(host="127.0.0.1", port=port, debug=False, threaded=True)
 
 

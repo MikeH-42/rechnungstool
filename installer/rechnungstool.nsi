@@ -79,6 +79,7 @@ Section "Rechnungstool" SecMain
   CreateDirectory "$SMPROGRAMS\Rechnungstool"
   CreateShortCut "$SMPROGRAMS\Rechnungstool\Rechnungstool.lnk" "$INSTDIR\python\pythonw.exe" '"$INSTDIR\app\app.py"' "$INSTDIR\app\static\rechnungstool.ico" 0 SW_SHOWNORMAL "" "Rechnungstool starten"
   CreateShortCut "$SMPROGRAMS\Rechnungstool\Rechnungstool (mit Meldungsfenster, zur Fehlersuche).lnk" "$INSTDIR\python\python.exe" '"$INSTDIR\app\app.py"' "$INSTDIR\app\static\rechnungstool.ico" 0 SW_SHOWNORMAL "" "Rechnungstool mit Konsolenfenster starten"
+  CreateShortCut "$SMPROGRAMS\Rechnungstool\Weitere Firma anlegen.lnk" "$INSTDIR\python\pythonw.exe" '"$INSTDIR\app\app.py" --neue-firma' "$INSTDIR\app\static\rechnungstool.ico" 0 SW_SHOWNORMAL "" "Weitere Firma mit eigenen Daten auf diesem PC anlegen"
   CreateShortCut "$SMPROGRAMS\Rechnungstool\Anleitung.lnk" "$INSTDIR\app\static\anleitung.html" "" "" 0 SW_SHOWNORMAL "" "Anleitung"
   CreateShortCut "$SMPROGRAMS\Rechnungstool\Rechnungstool deinstallieren.lnk" "$INSTDIR\Deinstallieren.exe"
 
@@ -98,6 +99,7 @@ Section "Uninstall"
   SetShellVarContext current
   !insertmacro Beenden
   Delete "$DESKTOP\Rechnungstool.lnk"
+  Delete "$DESKTOP\Rechnungstool - *.lnk"
   RMDir /r "$SMPROGRAMS\Rechnungstool"
   RMDir /r "$INSTDIR\python"
   RMDir /r "$INSTDIR\app"
