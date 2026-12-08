@@ -184,6 +184,7 @@ def rechnung_neu():
         nummern_fixiert = einstellungen.lesen(con, "nummern")["fixiert"]
         formular = {"datum": date.today().isoformat(), "zahlungsziel": str(e_standard), "leistung_gleich": True,
                     "text": vorschl.get("text", ""),
+                    "dank": einstellungen.lesen(con, "vorlage").get("dank", ""),
                     "betreff1": (vorschl.get("betreff1") or [""])[0] if len(vorschl.get("betreff1") or []) == 1 else "",
                     "betreff2": (vorschl.get("betreff2") or [""])[0] if len(vorschl.get("betreff2") or []) == 1 else "",
                     "kunde": request.args.get("kunde", ""), "positionen": []}
@@ -193,6 +194,8 @@ def rechnung_neu():
                         ("kunde", "datum", "betreff1", "betreff2", "text", "zahlungsziel",
                          "leistung_von", "leistung_bis")}
             formular["leistung_gleich"] = f.get("leistung_gleich") == "1"
+            # Text unter der Rechnung („Ich bedanke mich …“): je Rechnung änderbar, sonst Standard aus der Vorlage
+            formular["dank"] = f["dank"].strip() if "dank" in f else einstellungen.lesen(con, "vorlage").get("dank", "")
             formular["leistung"] = _leistungstext(formular)
             positionen = []
             for text, menge, einheit, preis, satz in zip(f.getlist("p_text"), f.getlist("p_menge"),
