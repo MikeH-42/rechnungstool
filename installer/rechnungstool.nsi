@@ -50,11 +50,41 @@ VIAddVersionKey /LANG=1031 "LegalCopyright" ""
 
 !insertmacro MUI_LANGUAGE "German"
 
-; Laufendes Rechnungstool aus diesem Installationsordner beenden (Dateien wären sonst gesperrt)
-!macro Beenden
-  nsExec::Exec `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Get-Process python,pythonw -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '$INSTDIR\*' } | Stop-Process -Force"`
+; Laufendes Rechnungstool (alle Firmen) aus diesem Installationsordner beenden, sonst sind python3.dll usw. gesperrt.
+; 1. höflich: jede Instanz über http://127.0.0.1:5050-5059/beenden schließen lassen (gibt die Netzwerk-Sperre frei)
+; 2. hart: übrige python/pythonw-Prozesse aus $INSTDIR beenden. Wichtig: der Installer ist ein 32-Bit-Programm;
+;    eine 32-Bit-PowerShell sieht bei 64-Bit-Prozessen keinen Pfad (Get-Process .Path ist leer). Deshalb die
+;    64-Bit-PowerShell über Sysnative und Win32_Process.ExecutablePath.
+; 3. prüfen, ob die DLLs frei sind; sonst den Benutzer bitten, das Rechnungstool zu schließen.
+!macro Beenden UN
+  StrCpy $R9 "$WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe"
+  IfFileExists "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" 0 +2
+    StrCpy $R9 "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+  System::Call 'Kernel32::SetEnvironmentVariable(t "RT_DIR", t "$INSTDIR\")'
+  nsExec::Exec `"$R9" -NoProfile -ExecutionPolicy Bypass -Command "5050..5059 | ForEach-Object { try { Invoke-WebRequest -UseBasicParsing -Method Post -TimeoutSec 2 -Uri ('http://127.0.0.1:' + $$_ + '/beenden') | Out-Null } catch {} }; Start-Sleep -Seconds 2; Get-CimInstance Win32_Process -Filter \"Name='python.exe' or Name='pythonw.exe'\" | Where-Object { $$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$env:RT_DIR, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
   Pop $0
-  Sleep 800
+  StrCpy $R8 0
+  ${UN}Pruefen_${UN}:
+    Sleep 500
+    IntOp $R8 $R8 + 1
+    IfFileExists "$INSTDIR\python\python3.dll" 0 ${UN}Frei_${UN}
+    ClearErrors
+    FileOpen $R7 "$INSTDIR\python\python313.dll" a
+    IfErrors ${UN}Gesperrt_${UN}
+    FileClose $R7
+    ClearErrors
+    FileOpen $R7 "$INSTDIR\python\python3.dll" a
+    IfErrors ${UN}Gesperrt_${UN}
+    FileClose $R7
+    Goto ${UN}Frei_${UN}
+  ${UN}Gesperrt_${UN}:
+    IntCmp $R8 10 0 ${UN}Pruefen_${UN} 0
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Das Rechnungstool ist noch geöffnet.$\r$\n$\r$\nBitte im Browser oben rechts auf „Beenden“ klicken (bei mehreren Firmen in jedem Tab) und dann „Wiederholen“ wählen." IDRETRY ${UN}Wieder_${UN}
+    Abort "Abgebrochen: Das Rechnungstool ist noch geöffnet."
+  ${UN}Wieder_${UN}:
+    StrCpy $R8 0
+    Goto ${UN}Pruefen_${UN}
+  ${UN}Frei_${UN}:
 !macroend
 
 Function Starten
@@ -63,7 +93,7 @@ FunctionEnd
 
 Section "Rechnungstool" SecMain
   SetShellVarContext current
-  !insertmacro Beenden
+  !insertmacro Beenden ""
 
   ; Alte Programmdateien entfernen (Daten liegen woanders und bleiben erhalten)
   RMDir /r "$INSTDIR\python"
@@ -97,7 +127,7 @@ SectionEnd
 
 Section "Uninstall"
   SetShellVarContext current
-  !insertmacro Beenden
+  !insertmacro Beenden "un"
   Delete "$DESKTOP\Rechnungstool.lnk"
   Delete "$DESKTOP\Rechnungstool - *.lnk"
   RMDir /r "$SMPROGRAMS\Rechnungstool"
