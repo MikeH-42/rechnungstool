@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block titel %}Weitere Firma{% endblock %}
+{% block inhalt %}
+<h1>Mehrere Firmen auf diesem PC</h1>
+<p>Jede Firma bekommt ein eigenes Desktop-Symbol, einen eigenen Datenordner, eigene Firmendaten, Kunden und
+Rechnungsnummern. Die Firmen können gleichzeitig geöffnet sein (jede in einem eigenen Browser-Tab).</p>
+
+<section class="karte">
+  <h2>Weitere Firma anlegen</h2>
+  <form method="post" class="formular">
+    <label class="breit">Name der Firma (erscheint am Desktop-Symbol)<input name="name" required autofocus
+      placeholder="z. B. Muster Handwerk GmbH"></label>
+    <div class="knoepfe ganz"><button>Firma anlegen und öffnen</button></div>
+  </form>
+</section>
+
+<section class="karte">
+  <h2>Firmen auf diesem PC</h2>
+  <table class="rliste">
+    <thead><tr><th>Firma</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>Hauptfirma <span class="grau">(Symbol „Rechnungstool“)</span>{% if not mandant %} – <strong>hier geöffnet</strong>{% endif %}</td>
+        <td class="re">{% if mandant and desktop %}<form method="post" action="{{ url_for('firma_starten') }}" class="inline">
+          <input type="hidden" name="name" value=""><button class="hell">Öffnen</button></form>{% endif %}</td></tr>
+      {% for m in firmen %}
+      <tr><td>{{ m.name }}{% if mandant == m.name %} – <strong>hier geöffnet</strong>{% endif %}</td>
+        <td class="re">
+          {% if desktop and mandant != m.name %}<form method="post" action="{{ url_for('firma_starten') }}" class="inline">
+            <input type="hidden" name="name" value="{{ m.name }}"><button class="hell">Öffnen</button></form>{% endif %}
+          <form method="post" action="{{ url_for('firma_starten') }}" class="inline">
+            <input type="hidden" name="name" value="{{ m.name }}"><input type="hidden" name="symbol" value="1">
+            <button class="hell">Desktop-Symbol neu anlegen</button></form>
+        </td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

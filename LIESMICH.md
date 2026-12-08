@@ -28,6 +28,15 @@ Rechnungen mit E-Rechnung (ZUGFeRD) für kleine Unternehmen – läuft lokal auf
 - Bei Problemen: Startmenü → Rechnungstool → „Rechnungstool (mit Meldungsfenster, zur Fehlersuche)“ starten und einen
   Screenshot schicken. Ein Protokoll liegt in `%APPDATA%\Rechnungstool\rechnungstool.log`.
 
+## Mehrere Firmen auf einem PC
+- Einstellungen → Datenordner → **Weitere Firma auf diesem PC …** (oder Startmenü → Rechnungstool → „Weitere Firma anlegen“).
+- Namen eingeben, fertig: Auf dem Desktop erscheint ein eigenes Symbol „Rechnungstool - <Name>“. Die neue Firma startet mit
+  einer eigenen Ersteinrichtung: eigener Datenordner (Vorschlag `Dokumente\Rechnungstool-Daten-<name>`), eigene Firmendaten,
+  eigenes Logo, eigene Kunden und eigene Rechnungsnummern. Zwei Firmen können sich keinen Datenordner teilen.
+- Mehrere Firmen können gleichzeitig geöffnet sein, jede in einem eigenen Browser-Tab; die Firma steht unten auf jeder Seite.
+- Ein versehentlich gelöschtes Desktop-Symbol lässt sich auf derselben Seite neu anlegen.
+- Technisch: Start mit `pythonw.exe app.py --firma "Name"`; der Datenordner je Firma steht in `%APPDATA%\Rechnungstool\standort-<name>.json`.
+
 ## Auf mehreren PCs mit denselben Daten
 1. Auf jedem PC das Setup ausführen.
 2. Beim ersten Start einen gemeinsamen Datenordner auf dem Netzlaufwerk bzw. NAS wählen, z. B.

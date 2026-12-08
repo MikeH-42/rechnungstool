@@ -94,3 +94,4 @@ code { background: #eef1f5; padding: 1px 4px; border-radius: 3px; }
 dialog.rueckfrage { border: none; border-radius: 8px; padding: 1.5em 2em; max-width: 34em; box-shadow: 0 8px 30px rgba(0,0,0,.3); }
 dialog.rueckfrage::backdrop { background: rgba(0,0,0,.35); }
 dialog.rueckfrage .knoepfe { display: flex; gap: .8em; margin-top: 1.2em; }
+form.inline { display: inline; } form.inline button { margin-top: 0; }

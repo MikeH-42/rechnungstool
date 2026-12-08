@@ -8,7 +8,7 @@ import json
 import os
 from pathlib import Path
 
-VERSION = "1.1"
+VERSION = "1.3"
 
 # Programmordner (enthält app.py, static/, templates/)
 BASIS = Path(__file__).resolve().parent
@@ -18,10 +18,31 @@ if os.name == "nt" and os.environ.get("APPDATA"):
     BENUTZER_ORDNER = Path(os.environ["APPDATA"]) / "Rechnungstool"
 else:
     BENUTZER_ORDNER = Path(os.environ.get("RECHNUNGSTOOL_BENUTZER_ORDNER") or Path.home() / ".config" / "rechnungstool")
-STANDORT_DATEI = BENUTZER_ORDNER / "standort.json"
+STANDORT_DATEI = BENUTZER_ORDNER / "standort.json"      # Standard-Firma
+MANDANTEN_DATEI = BENUTZER_ORDNER / "firmen.json"       # weitere Firmen auf diesem PC
 PROTOKOLL = BENUTZER_ORDNER / "rechnungstool.log"
 
 DB_NAME = "rechnungstool.sqlite"
+
+# Weitere Firma (Mandant) auf demselben PC: Start mit  app.py --firma "Name".
+# Jede Firma hat ihren eigenen Datenordner, ihre eigene Ersteinrichtung und ihr eigenes Desktop-Symbol.
+MANDANT = ""
+
+
+def mandant_kuerzel(name):
+    """'Müller & Söhne GmbH' -> 'mueller-soehne-gmbh' (für Dateinamen)."""
+    import re
+    t = (name or "").strip().lower()
+    for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        t = t.replace(a, b)
+    return re.sub(r"[^a-z0-9]+", "-", t).strip("-")[:40]
+
+
+def setze_mandant(name):
+    global MANDANT, STANDORT_DATEI
+    MANDANT = (name or "").strip()
+    kuerzel = mandant_kuerzel(MANDANT)
+    STANDORT_DATEI = BENUTZER_ORDNER / (f"standort-{kuerzel}.json" if kuerzel else "standort.json")
 
 
 def dokumente_ordner():
@@ -38,12 +59,13 @@ def dokumente_ordner():
 
 
 def vorschlag_datenordner():
-    return dokumente_ordner() / "Rechnungstool-Daten"
+    kuerzel = mandant_kuerzel(MANDANT)
+    return dokumente_ordner() / ("Rechnungstool-Daten" + (f"-{kuerzel}" if kuerzel else ""))
 
 
-def standort_lesen():
+def standort_lesen(datei=None):
     try:
-        return json.loads(STANDORT_DATEI.read_text(encoding="utf-8"))
+        return json.loads(Path(datei or STANDORT_DATEI).read_text(encoding="utf-8"))
     except Exception:
         return {}
 
@@ -53,6 +75,31 @@ def standort_schreiben(daten):
     tmp = STANDORT_DATEI.with_suffix(".tmp")
     tmp.write_text(json.dumps(daten, indent=2, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, STANDORT_DATEI)
+
+
+def andere_datenordner():
+    """Datenordner der anderen Firmen auf diesem PC (damit sich zwei Firmen keinen Ordner teilen)."""
+    ordner = []
+    for datei in BENUTZER_ORDNER.glob("standort*.json"):
+        if datei != STANDORT_DATEI and standort_lesen(datei).get("datenordner"):
+            ordner.append(standort_lesen(datei)["datenordner"])
+    return ordner
+
+
+def mandanten_lesen():
+    """Weitere Firmen auf diesem PC: [{"name": ..., "kuerzel": ...}]"""
+    try:
+        return json.loads(MANDANTEN_DATEI.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+
+
+def mandant_merken(name):
+    liste = [m for m in mandanten_lesen() if m.get("kuerzel") != mandant_kuerzel(name)]
+    liste.append({"name": name.strip(), "kuerzel": mandant_kuerzel(name)})
+    BENUTZER_ORDNER.mkdir(parents=True, exist_ok=True)
+    MANDANTEN_DATEI.write_text(json.dumps(sorted(liste, key=lambda m: m["name"].lower()), indent=2,
+                                          ensure_ascii=False), encoding="utf-8")
 
 
 # Wird beim Start aus STANDORT_DATEI gesetzt (None = Ersteinrichtung nötig)
