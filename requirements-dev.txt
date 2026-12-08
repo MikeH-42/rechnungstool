@@ -1,0 +1,6 @@
+-r requirements.txt
+pytest>=8.0
+lxml>=5.0
+pillow>=10.0
+# Optional: echte EN16931-Schematron-Prüfung (ohne saxonche wird dieser Test übersprungen)
+saxonche>=12.5
