@@ -61,6 +61,7 @@ Rechnungen mit E-Rechnung (ZUGFeRD) für kleine Unternehmen – läuft lokal auf
 ## Rechnungen
 - **Neue Rechnung**: Kunde tippen (Name oder Nummer) und aus der Liste wählen, Leistungsdatum angeben,
   Positionen frei eingeben (Menge, Einzelpreis netto, 7 % oder 19 %). Summen rechnen sich live.
+- Der Text unter der Rechnung („Ich bedanke mich …“) ist mit dem Dankessatz aus den Einstellungen vorbelegt und kann für jede Rechnung geändert werden.
 - Beim Klick auf „Vorschau & Rechnung anlegen“ öffnet sich zuerst eine PDF-Vorschau (Aufdruck VORSCHAU) in einem eigenen Fenster.
   Danach fragt das Tool, ob die Rechnung erzeugt werden soll. Erst bei „Ja, Rechnung erzeugen“ wird die nächste Nummer vergeben (Format 158/2026, ab 1. Januar 001/2027).
   Das Jahr richtet sich nach dem Leistungsdatum (siehe Jahreswechsel). Angelegte Rechnungen sind nicht mehr änderbar (GoBD).

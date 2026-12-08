@@ -46,7 +46,7 @@
     <label class="ganz">Kopfzeile oben links (eine Zeile pro Zeile)<textarea name="slogan" rows="2">{{ e.firma.slogan_zeilen|join('\n') }}</textarea></label>
     <label class="ganz">Schlusssatz Rechnung <span class="grau">({faellig} = Fälligkeitsdatum)</span><input name="schluss_rechnung" value="{{ e.vorlage.schluss_rechnung }}"></label>
     <label class="ganz">Schlusssatz Storno/Gutschrift <span class="grau">({betrag} = Betrag)</span><input name="schluss_gutschrift" value="{{ e.vorlage.schluss_gutschrift }}"></label>
-    <label class="breit">Dankessatz<input name="dank" value="{{ e.vorlage.dank }}"></label>
+    <label class="breit">Dankessatz <span class="grau">(Standard, bei jeder Rechnung änderbar)</span><input name="dank" value="{{ e.vorlage.dank }}"></label>
     <label>Grußformel<input name="gruss" value="{{ e.vorlage.gruss }}"></label>
     <label>Unterschrift (Name)<input name="unterschrift" value="{{ e.vorlage.unterschrift }}"></label>
     <label class="ganz">Ablageordner für PDFs <span class="grau">(leer = {{ standard_ablage }})</span>

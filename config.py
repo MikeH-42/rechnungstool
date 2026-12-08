@@ -8,7 +8,7 @@ import json
 import os
 from pathlib import Path
 
-VERSION = "1.3"
+VERSION = "1.4"
 
 # Programmordner (enthält app.py, static/, templates/)
 BASIS = Path(__file__).resolve().parent

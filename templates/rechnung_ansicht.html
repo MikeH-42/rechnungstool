@@ -39,7 +39,8 @@
     {% for s in d.steuern %}<tr><td>{{ s.satz }} % MwSt. auf {{ s.basis|euro }} €</td><td class="re">{{ s.steuer|euro }} €</td></tr>{% endfor %}
     <tr class="gesamt"><td>Gesamtsumme</td><td class="re">{{ d.brutto|euro }} €</td></tr>
   </table>
-  <p>{{ schluss.schluss }}<br>{{ schluss.dank }}</p>
+  <p style="white-space:pre-line">{{ schluss.schluss }}
+{{ schluss.dank }}</p>
   <p>{{ schluss.gruss }}<br><br>{{ schluss.unterschrift }}</p>
   <div class="fuss">
     {% set f = d.firma %}

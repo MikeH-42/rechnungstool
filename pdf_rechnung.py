@@ -164,7 +164,9 @@ def schlusstexte(r, d):
     art = d["kopf"].get("art", "rechnung")
     vorlage = v["schluss_rechnung"] if art == "rechnung" else v["schluss_gutschrift"]
     schluss = vorlage.replace("{faellig}", _datum(r["faellig"])).replace("{betrag}", euro(-Decimal(d["brutto"])))
-    return {"schluss": schluss, "dank": v["dank"], "gruss": v["gruss"], "unterschrift": v["unterschrift"]}
+    # Dankessatz: bei der Rechnungserstellung änderbar (im Kopf gespeichert), sonst aus der Vorlage
+    dank = d["kopf"]["dank"] if "dank" in d["kopf"] else v["dank"]
+    return {"schluss": schluss, "dank": dank, "gruss": v["gruss"], "unterschrift": v["unterschrift"]}
 
 
 def pdf_erzeugen(r, d):
@@ -234,7 +236,7 @@ def pdf_erzeugen(r, d):
     story += [Spacer(1, 3 * mm), KeepTogether([ts]), Spacer(1, 8 * mm)]
     t_ = schlusstexte(r, d)
     story.append(KeepTogether([
-        Paragraph("<br/>".join(e(x) for x in (t_["schluss"], t_["dank"]) if x), st["normal"]),
+        Paragraph("<br/>".join(e(x).replace("\n", "<br/>") for x in (t_["schluss"], t_["dank"]) if x), st["normal"]),
         Spacer(1, 6 * mm),
         Paragraph(f"{e(t_['gruss'])}<br/><br/>{e(t_['unterschrift'])}", st["normal"]),
     ]))
